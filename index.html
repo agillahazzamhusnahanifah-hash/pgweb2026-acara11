@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>WebGIS Administrasi Kecamatan</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+        }
+
+        /* Header Website */
+        header {
+            height: 50px;
+            background-color: #1f4e79;
+            color: white;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        /* Tampilan Peta */
+        #map {
+            width: 100%;
+            height: calc(100vh - 50px);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Judul Website -->
+    <header>
+        WebGIS Batas Administrasi Flores Timur
+    </header>
+
+    <!-- Area Peta -->
+    <div id="map"></div>
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+
+        // =====================================
+        // 1. MEMBUAT PETA
+        // =====================================
+
+        var map = L.map('map').setView([-8.35, 122.99], 10);
+
+
+        // =====================================
+        // 2. BASEMAP OPENSTREETMAP
+        // =====================================
+
+        var osm = L.tileLayer(
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
+            }
+        );
+
+
+        // =====================================
+        // 3. BASEMAP ESRI SATELLITE
+        // =====================================
+
+        var esri = L.tileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            {
+                maxZoom: 19,
+                attribution: 'Tiles &copy; Esri'
+            }
+        );
+
+
+        // Menampilkan OpenStreetMap sebagai basemap awal
+        osm.addTo(map);
+
+
+        // =====================================
+        // 4. KONEKSI GEOSERVER
+        // =====================================
+
+        var geoserverURL = 'http://localhost:8080/geoserver/pgweb/wms';
+
+
+        // =====================================
+        // 5. LAYER BATAS KECAMATAN
+        // =====================================
+
+        var batasKecamatan = L.tileLayer.wms(
+            geoserverURL,
+            {
+                layers: 'pgweb:batas_kecamatan',
+                format: 'image/png',
+                transparent: true,
+                version: '1.1.0'
+            }
+        ).addTo(map);
+
+
+        // =====================================
+        // 6. LAYER JALAN
+        // =====================================
+
+        var jalan = L.tileLayer.wms(
+            geoserverURL,
+            {
+                layers: 'pgweb:jalan',
+                format: 'image/png',
+                transparent: true,
+                version: '1.1.0'
+            }
+        ).addTo(map);
+
+
+        // =====================================
+        // 7. LAYER TOPONIMI
+        // =====================================
+
+        var toponimi = L.tileLayer.wms(
+            geoserverURL,
+            {
+                layers: 'pgweb:toponimi',
+                format: 'image/png',
+                transparent: true,
+                version: '1.1.0'
+            }
+        ).addTo(map);
+
+
+        // =====================================
+        // 8. KONTROL PILIHAN BASEMAP
+        // =====================================
+
+        var baseMaps = {
+            "OpenStreetMap": osm,
+            "Esri Satellite": esri
+        };
+
+
+        // =====================================
+        // 9. KONTROL PILIHAN LAYER GEOSERVER
+        // =====================================
+
+        var overlayMaps = {
+            "Batas Kecamatan": batasKecamatan,
+            "Jaringan Jalan": jalan,
+            "Toponimi": toponimi
+        };
+
+
+        // Menampilkan kontrol layer pada peta
+        L.control.layers(
+            baseMaps,
+            overlayMaps,
+            {
+                collapsed: false
+            }
+        ).addTo(map);
+
+
+        // =====================================
+        // 10. MENGATUR BATAS TAMPILAN PETA
+        // =====================================
+
+        map.fitBounds([
+            [-8.647220, 122.647792], // Pojok Kiri Bawah (South-West)
+            [-8.063358, 123.339211]  // Pojok Kanan Atas (North-East)
+        ]);
+
+    </script>
+
+</body>
+</html>
