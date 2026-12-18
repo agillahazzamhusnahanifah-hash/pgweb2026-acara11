@@ -1,13 +1,16 @@
+
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>WebGIS Administrasi Kecamatan</title>
+    <title>WebGIS Batas Administrasi Flores Timur</title>
 
     <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
     <style>
         * {
@@ -20,7 +23,6 @@
             font-family: Arial, sans-serif;
         }
 
-        /* Header Website */
         header {
             height: 50px;
             background-color: #1f4e79;
@@ -32,22 +34,31 @@
             font-weight: bold;
         }
 
-        /* Tampilan Peta */
         #map {
             width: 100%;
             height: calc(100vh - 50px);
+        }
+
+        .leaflet-popup-content {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+        }
+
+        .popup-title {
+            font-size: 15px;
+            font-weight: bold;
+            color: #1f4e79;
+            margin-bottom: 5px;
         }
     </style>
 </head>
 
 <body>
 
-    <!-- Judul Website -->
     <header>
         WebGIS Batas Administrasi Flores Timur
     </header>
 
-    <!-- Area Peta -->
     <div id="map"></div>
 
     <!-- Leaflet JavaScript -->
@@ -59,7 +70,10 @@
         // 1. MEMBUAT PETA
         // =====================================
 
-        var map = L.map('map').setView([-8.35, 122.99], 10);
+        var map = L.map('map', {
+            center: [-8.35, 122.99],
+            zoom: 10
+        });
 
 
         // =====================================
@@ -72,7 +86,7 @@
                 maxZoom: 19,
                 attribution: '&copy; OpenStreetMap contributors'
             }
-        );
+        ).addTo(map);
 
 
         // =====================================
@@ -88,15 +102,12 @@
         );
 
 
-        // Menampilkan OpenStreetMap sebagai basemap awal
-        osm.addTo(map);
-
-
         // =====================================
         // 4. KONEKSI GEOSERVER
         // =====================================
 
-        var geoserverURL = 'http://localhost:8080/geoserver/pgweb/wms';
+        var geoserverURL =
+            'http://localhost:8080/geoserver/pgweb/wms';
 
 
         // =====================================
@@ -145,7 +156,24 @@
 
 
         // =====================================
-        // 8. KONTROL PILIHAN BASEMAP
+        // 8. LAYER SEKOLAH FLORES TIMUR
+        // =====================================
+
+        var sekolahFloresTimur = L.tileLayer.wms(
+            geoserverURL,
+            {
+                layers: 'pgweb:florestimur_sekolah',
+                format: 'image/png',
+                transparent: true,
+                version: '1.1.0',
+                styles: '',
+                transparent: true
+            }
+        ).addTo(map);
+
+
+        // =====================================
+        // 9. KONTROL BASEMAP
         // =====================================
 
         var baseMaps = {
@@ -155,17 +183,16 @@
 
 
         // =====================================
-        // 9. KONTROL PILIHAN LAYER GEOSERVER
+        // 10. KONTROL OVERLAY
         // =====================================
 
         var overlayMaps = {
             "Batas Kecamatan": batasKecamatan,
             "Jaringan Jalan": jalan,
-            "Toponimi": toponimi
+            "Toponimi": toponimi,
+            "Sekolah Flores Timur": sekolahFloresTimur
         };
 
-
-        // Menampilkan kontrol layer pada peta
         L.control.layers(
             baseMaps,
             overlayMaps,
@@ -176,12 +203,110 @@
 
 
         // =====================================
-        // 10. MENGATUR BATAS TAMPILAN PETA
+        // 11. POPUP INFORMASI SEKOLAH
+        // =====================================
+
+        map.on('click', function(e) {
+
+            var point = map.latLngToContainerPoint(
+                e.latlng,
+                map.getZoom()
+            );
+
+            var size = map.getSize();
+
+            var params = {
+                request: 'GetFeatureInfo',
+                service: 'WMS',
+                version: '1.1.0',
+                layers: 'pgweb:florestimur_sekolah',
+                query_layers: 'pgweb:florestimur_sekolah',
+                styles: '',
+                bbox: map.getBounds().toBBoxString(),
+                width: size.x,
+                height: size.y,
+                srs: 'EPSG:4326',
+                info_format: 'application/json',
+                feature_count: 5,
+                x: Math.round(point.x),
+                y: Math.round(point.y)
+            };
+
+            var url = geoserverURL + L.Util.getParamString(params);
+
+            fetch(url)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Gagal mengambil informasi sekolah');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+
+                    if (data.features && data.features.length > 0) {
+
+                        var properties = data.features[0].properties;
+
+                        var popupContent = `
+                            <div class="popup-title">
+                                ${properties["nama sekolah"] || "Informasi Sekolah"}
+                            </div>
+                            <b>Desa/Kelurahan:</b>
+                            ${properties["desa/kelurahan"] || "-"}<br>
+
+                            <b>Kecamatan:</b>
+                            ${properties.kecamatan || "-"}<br>
+
+                            <b>Kabupaten:</b>
+                            ${properties.kabupaten || "-"}<br>
+
+                            <b>Luas Sekolah:</b>
+                            ${properties["luas sekolah"] ?? "-"}
+                        `;
+
+                        L.popup()
+                            .setLatLng(e.latlng)
+                            .setContent(popupContent)
+                            .openOn(map);
+
+                    }
+
+                })
+                .catch(error => {
+                    console.error('GetFeatureInfo error:', error);
+                });
+
+        });
+
+
+        // =====================================
+        // 12. PENGECEKAN ERROR LAYER
+        // =====================================
+
+        batasKecamatan.on('tileerror', function() {
+            console.error('Layer batas kecamatan gagal dimuat');
+        });
+
+        jalan.on('tileerror', function() {
+            console.error('Layer jalan gagal dimuat');
+        });
+
+        toponimi.on('tileerror', function() {
+            console.error('Layer toponimi gagal dimuat');
+        });
+
+        sekolahFloresTimur.on('tileerror', function() {
+            console.error('Layer sekolah Flores Timur gagal dimuat');
+        });
+
+
+        // =====================================
+        // 13. BATAS TAMPILAN PETA
         // =====================================
 
         map.fitBounds([
-            [-8.647220, 122.647792], // Pojok Kiri Bawah (South-West)
-            [-8.063358, 123.339211]  // Pojok Kanan Atas (North-East)
+            [-8.647220, 122.647792],
+            [-8.063358, 123.339211]
         ]);
 
     </script>
